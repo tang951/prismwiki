@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PrismWiki</title>
+  <link rel="stylesheet" href="/wiki/app.css">
+</head>
+<body>
+
+<!-- ── 启动 Loading 画面（app.js 初始化完成后自动淡出）────────── -->
+<div id="app-loading" aria-hidden="true">
+  <div class="al-card">
+    <div class="al-logo">
+      <div class="al-icon">
+        <svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="11,2 20,18 2,18" fill="none" stroke="#7c6af7" stroke-width="1.5" stroke-linejoin="round"/>
+          <line x1="11" y1="2" x2="6"  y2="18" stroke="#9d8ef7" stroke-width="1" stroke-opacity="0.6"/>
+          <line x1="11" y1="2" x2="15" y2="18" stroke="#bfb0ff" stroke-width="1" stroke-opacity="0.4"/>
+          <line x1="3"  y1="14" x2="19" y2="14" stroke="#7c6af7" stroke-width="0.8" stroke-opacity="0.3"/>
+        </svg>
+      </div>
+      <span class="al-name">PrismWiki</span>
+    </div>
+    <div class="al-spinner">
+      <div class="al-spin-ring"></div>
+    </div>
+    <div class="al-status" id="al-status-text">正在启动…</div>
+  </div>
+</div>
+
+<div id="app">
+
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="11,2 20,18 2,18" fill="none" stroke="#7c6af7" stroke-width="1.5" stroke-linejoin="round"/>
+          <line x1="11" y1="2"  x2="6"  y2="18" stroke="#9d8ef7" stroke-width="1" stroke-opacity="0.6"/>
+          <line x1="11" y1="2"  x2="15" y2="18" stroke="#bfb0ff" stroke-width="1" stroke-opacity="0.4"/>
+          <line x1="6"  y1="14" x2="16" y2="14" stroke="#7c6af7" stroke-width="1" stroke-opacity="0.5"/>
+        </svg>
+        <span>PrismWiki</span>
+      </div>
+
+      <!-- Repo selector -->
+      <div class="repo-selector" id="repo-selector">
+        <button class="repo-select-btn" id="repo-select-btn">
+          <i data-lucide="database"></i>
+          <span class="repo-name" id="repo-name-label">选择知识库</span>
+          <i data-lucide="chevron-down"></i>
+        </button>
+        <div class="repo-dropdown" id="repo-dropdown">
+          <div id="repo-dropdown-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-view="wiki">
+        <i data-lucide="file-text"></i><span>Wiki</span>
+      </button>
+      <button class="nav-tab" data-view="graph">
+        <i data-lucide="share-2"></i><span>图谱</span>
+      </button>
+      <button class="nav-tab" data-view="materials">
+        <i data-lucide="layers"></i><span>素材</span>
+      </button>
+      <button class="nav-tab agent-tab" data-view="agent">
+        <i data-lucide="cpu"></i><span>Prism Agent</span>
+      </button>
+    </nav>
+
+    <div class="header-right">
+      <!-- 知识库设置入口（右上角，选中知识库后显示） -->
+      <div class="hdr-settings-wrap" id="hdr-settings-wrap" style="display:none">
+        <button class="icon-btn" id="btn-hdr-settings" title="知识库设置">
+          <i data-lucide="settings"></i>
+        </button>
+        <div class="hdr-settings-dropdown" id="hdr-settings-dropdown">
+          <div class="hsd-item" onclick="showAIConfigModal();closeHdrSettings()">
+            <i data-lucide="cpu"></i><span>AI 模型配置</span>
+          </div>
+          <div class="hsd-divider"></div>
+          <div class="hsd-item hsd-danger" onclick="showRepoSettingsModal(state.activeRepo);closeHdrSettings()">
+            <i data-lucide="trash-2"></i><span>删除知识库</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Layout ──────────────────────────────────────────────── -->
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="search-box">
+          <i data-lucide="search" class="search-icon"></i>
+          <input class="search-input" id="search-input" placeholder="搜索标题或内容…" autocomplete="off">
+        </div>
+        <button class="icon-btn" id="btn-new-page" title="新建页面">
+          <i data-lucide="plus"></i>
+        </button>
+      </div>
+      <div class="file-tree" id="file-tree">
+        <div class="tree-placeholder">加载中…</div>
+      </div>
+      <div class="sidebar-footer">
+        <span id="sidebar-stats"></span>
+      </div>
+      <div class="sidebar-resizer" id="sidebar-resizer" title="拖动调整宽度"></div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="content">
+
+      <!-- Wiki view -->
+      <div class="view" id="view-wiki">
+        <div class="wiki-empty" id="wiki-empty">
+          <i data-lucide="book-open" class="empty-icon"></i>
+          <h3>选择页面开始阅读</h3>
+          <p>从左侧文件树选择页面，或点击 <strong>+</strong> 新建一个</p>
+        </div>
+        <div class="wiki-editor" id="wiki-editor" style="display:none">
+          <div class="editor-header">
+            <i data-lucide="file-text" class="breadcrumb-icon"></i>
+            <span class="editor-breadcrumb" id="editor-breadcrumb"></span>
+            <div class="editor-actions">
+              <button class="btn btn-ghost" id="btn-edit">
+                <i data-lucide="edit-2"></i>编辑
+              </button>
+              <button class="btn btn-primary" id="btn-save" style="display:none">
+                <i data-lucide="save"></i>保存
+              </button>
+              <button class="btn btn-ghost" id="btn-cancel" style="display:none">取消</button>
+              <button class="btn btn-danger" id="btn-delete">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
+          <div class="editor-body">
+            <div class="markdown-preview" id="markdown-preview"></div>
+            <textarea class="markdown-textarea" id="markdown-textarea" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Graph view -->
+      <div class="view hidden" id="view-graph">
+        <div class="graph-toolbar">
+          <span class="graph-stats" id="graph-stats"></span>
+          <button class="btn btn-secondary btn-sm" id="btn-rebuild-graph">
+            <i data-lucide="refresh-cw"></i>刷新
+          </button>
+        </div>
+        <svg id="graph-svg"></svg>
+        <div class="graph-tooltip" id="graph-tooltip"></div>
+      </div>
+
+      <!-- Materials view — 3-column pipeline -->
+      <div class="view hidden" id="view-materials">
+        <div class="mat-layout">
+
+          <!-- Hidden file inputs -->
+          <input type="file" id="upload-file-input" multiple
+            accept=".txt,.md,.pdf,.docx,.doc,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.gif,.pptx,.html"
+            style="display:none">
+          <input type="file" id="upload-folder-input" webkitdirectory multiple
+            style="display:none">
+
+          <!-- Interrupted jobs banner (shown only when there are unfinished interrupted jobs) -->
+          <div id="interrupted-banner" style="display:none"></div>
+
+          <!-- 3-column pipeline -->
+          <div class="pipeline-layout">
+
+            <!-- COL 1: RAW -->
+            <div class="pipe-col" id="pipe-col-raw">
+              <div class="pipe-col-header">
+                <span class="pipe-col-title">
+                  <i data-lucide="inbox" style="width:13px;height:13px"></i> RAW 原始素材
+                </span>
+                <div class="pipe-col-actions">
+                  <button class="btn btn-ghost btn-xs" id="btn-upload-files" title="选择文件">
+                    <i data-lucide="file-plus" style="width:11px;height:11px"></i>
+                  </button>
+                  <button class="btn btn-ghost btn-xs" id="btn-upload-folder" title="上传文件夹">
+                    <i data-lucide="folder-plus" style="width:11px;height:11px"></i>
+                  </button>
+                  <button class="btn btn-ghost btn-xs" onclick="showParseCapabilityModal()" title="解析能力说明">
+                    <i data-lucide="info" style="width:11px;height:11px"></i>
+                  </button>
+                </div>
+              </div>
+              <!-- Upload drop zone (compact) -->
+              <div class="pipe-upload-zone" id="mat-upload-strip">
+                <i data-lucide="upload-cloud" style="width:16px;height:16px;opacity:0.4"></i>
+                <span>拖放文件到此处上传</span>
+              </div>
+              <!-- Sort bar -->
+              <div id="pipe-raw-sort-bar" class="pipe-sort-bar"></div>
+              <!-- Raw materials list -->
+              <div class="pipe-col-body" id="pipe-raw-list"></div>
+              <!-- Raw batch footer -->
+              <div class="pipe-col-footer" id="pipe-raw-footer"></div>
+            </div>
+
+            <!-- Arrow -->
+            <div class="pipe-arrow">
+              <i data-lucide="chevron-right" style="width:16px;height:16px;opacity:0.3"></i>
+            </div>
+
+            <!-- COL 2: PROCESSED -->
+            <div class="pipe-col" id="pipe-col-processed">
+              <div class="pipe-col-header">
+                <span class="pipe-col-title">
+                  <i data-lucide="layers" style="width:13px;height:13px"></i> PROCESSED 解析结果
+                </span>
+                <div class="pipe-col-actions" id="pipe-processed-actions"></div>
+              </div>
+              <div class="pipe-col-body" id="pipe-processed-list"></div>
+              <div class="pipe-col-footer" id="pipe-processed-footer"></div>
+            </div>
+
+            <!-- Arrow -->
+            <div class="pipe-arrow">
+              <i data-lucide="chevron-right" style="width:16px;height:16px;opacity:0.3"></i>
+            </div>
+
+            <!-- COL 3: WORKBENCH -->
+            <div class="pipe-col pipe-col-workbench" id="pipe-col-workbench">
+              <div class="pipe-col-header">
+                <span class="pipe-col-title" id="workbench-title">
+                  <i data-lucide="monitor" style="width:13px;height:13px"></i> 工作台
+                </span>
+                <div class="pipe-col-actions" id="workbench-header-actions"></div>
+              </div>
+              <div class="pipe-col-body" id="workbench-body"></div>
+            </div>
+
+          </div><!-- /pipeline-layout -->
+
+        </div>
+      </div>
+
+      <!-- Prism Agent view -->
+      <div class="view hidden" id="view-agent">
+        <div class="agent-header">
+          <div class="agent-title-row">
+            <i data-lucide="cpu"></i>
+            <span class="agent-name">Prism Agent</span>
+            <span class="agent-badge">知识库智能体</span>
+          </div>
+          <div class="agent-quick-btns">
+            <!-- Group 1: Core KB actions -->
+            <div class="aqb-group">
+              <button class="btn btn-ghost btn-sm aqb-btn" id="btn-agent-lint" onclick="actions.runLint()" title="检查知识库健康状态">
+                <i data-lucide="check-square"></i><span>知识质检</span>
+                <span class="lint-health-badge" id="lint-health-badge" style="display:none"></span>
+              </button>
+              <button class="btn btn-ghost btn-sm aqb-btn" id="btn-agent-eval" onclick="evalActions.openInAgent()" title="生成评测集，校验知识准确率">
+                <i data-lucide="flask-conical"></i><span>生成评测</span>
+                <span class="agent-eval-badge" id="agent-eval-badge" style="display:none"></span>
+              </button>
+            </div>
+            <div class="agent-quick-sep"></div>
+            <!-- Group 2: Feedback -->
+            <div class="aqb-group">
+              <button class="btn btn-ghost btn-sm aqb-btn" onclick="actions.openFeedbackPanel()" title="反馈知识问题">
+                <i data-lucide="message-square"></i><span>反馈知识</span>
+              </button>
+            </div>
+            <div class="agent-quick-sep"></div>
+            <!-- Group 3: Utility (icon-only) -->
+            <div class="aqb-group aqb-group--util">
+              <button class="btn btn-ghost btn-sm aqb-icon" onclick="actions.toggleOpsLog()" title="知识运营日志" id="ops-log-btn">
+                <i data-lucide="scroll-text"></i>
+              </button>
+              <button class="btn btn-ghost btn-sm aqb-icon" onclick="showAIConfigModal()" title="配置各环节模型">
+                <i data-lucide="settings-2"></i>
+              </button>
+              <button class="btn btn-ghost btn-sm aqb-icon btn-clear-chat" onclick="clearAgentChat()" title="清空对话历史">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- Feedback panel — shown above messages when open -->
+        <div id="agent-feedback-panel" style="display:none"></div>
+        <!-- Ops log panel — knowledge operations log -->
+        <div id="agent-ops-log-panel" style="display:none"></div>
+        <div class="agent-body">
+          <div class="agent-messages" id="agent-messages">
+            <div class="agent-welcome">
+              <div class="agent-welcome-icon"><i data-lucide="cpu"></i></div>
+              <div class="agent-welcome-title">Prism Agent 已就绪</div>
+              <div class="agent-welcome-sub">向我提问知识内容，或指令运行知识质检、生成新页面；输入 @ 可引用页面作为上下文</div>
+            </div>
+          </div>
+          <div class="agent-lint-panel" id="agent-lint-panel" style="display:none"></div>
+        </div>
+
+        <!-- 评测内联面板 — 覆盖 agent-body，不离开 Agent tab -->
+        <div class="agent-eval-panel" id="agent-eval-panel" style="display:none">
+
+          <!-- generating -->
+          <div id="aep-generating" style="display:none">
+            <div class="aep-gen-header">
+              <i data-lucide="loader-2" class="spin"></i>
+              <span id="aep-gen-status">正在生成评测集…</span>
+              <button class="btn btn-ghost btn-xs aep-close" onclick="evalActions.closePanel()">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <div class="eval-progress-bar"><div class="eval-progress-fill" id="aep-progress-fill"></div></div>
+            <div class="eval-stream-wrap" id="aep-stream-wrap" style="display:none">
+              <div class="eval-stream-label"><i data-lucide="brain-circuit"></i> 推理过程</div>
+              <div class="eval-stream-output" id="aep-stream-output"></div>
+            </div>
+          </div>
+
+          <!-- review -->
+          <div id="aep-review" style="display:none">
+            <div class="aep-review-bar">
+              <span id="aep-review-count" class="aep-review-count"></span>
+              <div class="aep-review-bar-right">
+                <button class="btn btn-ghost btn-xs" onclick="evalActions.selectAll('correct')">全选正确</button>
+                <button class="btn btn-primary btn-sm" id="aep-btn-apply" onclick="evalActions.apply()" disabled>
+                  <i data-lucide="check-circle"></i> 确认写入知识库
+                </button>
+                <button class="btn btn-ghost btn-xs aep-close" onclick="evalActions.closePanel()">
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+            </div>
+            <div class="aep-cards" id="aep-cards"></div>
+          </div>
+
+          <!-- applying -->
+          <div id="aep-applying" style="display:none">
+            <div class="aep-gen-header">
+              <i data-lucide="loader-2" class="spin"></i>
+              <span id="aep-apply-status">正在写入知识库…</span>
+            </div>
+            <div class="aep-apply-log" id="aep-apply-log"></div>
+          </div>
+
+        </div>
+
+        <!-- Fullscreen eval workspace — shown instead of chat when expanded -->
+        <div id="eval-fullscreen" style="display:none">
+          <div class="eval-fs-header" id="eval-fs-header"></div>
+          <div class="eval-fs-cards" id="eval-fs-cards"></div>
+          <div class="eval-fs-actions" id="eval-fs-actions"></div>
+        </div>
+
+        <!-- @ Mention dropdown — positioned above input -->
+        <div id="agent-mention-dropdown" style="display:none" class="mention-dropdown"></div>
+        <!-- Mentioned page chips -->
+        <div id="agent-mentioned-chips" style="display:none" class="mentioned-chips-row"></div>
+        <div class="agent-input-bar">
+          <textarea class="agent-textarea" id="agent-input"
+            placeholder="向 Prism Agent 下指令… (Enter 发送，Shift+Enter 换行，@ 引用页面)" rows="1"></textarea>
+          <button class="btn btn-primary btn-send" id="btn-agent-send">
+            <i data-lucide="send"></i>
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Right panel (wiki view only) -->
+    <aside class="right-panel" id="right-panel" style="display:none">
+      <div class="panel-section">
+        <div class="panel-section-title">标签</div>
+        <div id="page-tags"><span class="panel-empty">无标签</span></div>
+      </div>
+      <div class="panel-section">
+        <div class="panel-section-title">反向链接</div>
+        <div id="backlinks-list"><span class="panel-empty">无反向链接</span></div>
+      </div>
+      <div class="panel-section">
+        <div class="panel-section-title">页面信息</div>
+        <div id="page-meta"></div>
+      </div>
+    </aside>
+
+  </div><!-- .layout -->
+</div><!-- #app -->
+
+<!-- Modal -->
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title"></h2>
+      <button class="icon-btn" id="modal-close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Parse Capability Modal -->
+<div class="modal-overlay hidden" id="parse-capability-modal">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-header">
+      <h2>解析能力说明</h2>
+      <button class="icon-btn" onclick="document.getElementById('parse-capability-modal').classList.add('hidden')">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div id="parse-capability-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/lucide.min.js"></script>
+<script src="/wiki/app.js"></script>
+
+</body>
+</html>
